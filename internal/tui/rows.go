@@ -3,6 +3,7 @@ package tui
 import (
 	"sort"
 
+	"github.com/disun001/vantage/internal/chat"
 	"github.com/disun001/vantage/internal/tmux"
 )
 
@@ -12,6 +13,7 @@ type win struct {
 	Name   string
 	Panes  int
 	Active bool
+	Chats  []chat.State // live chats in pane order, empty for none
 }
 
 // row is one sidebar entry: a live session, a saved workspace that is not
@@ -36,6 +38,26 @@ type key struct {
 	Win     int // window index, or -1 for the session line
 }
 
+type winKey struct {
+	Session string
+	Index   int
+}
+
+// chatsByWindow collects each window's chat states in pane order. A status
+// whose tool is no longer the pane's foreground command is stale and dropped.
+func chatsByWindow(panes []tmux.PaneRef) map[winKey][]chat.State {
+	out := map[winKey][]chat.State{}
+	for _, p := range panes {
+		st, ok := chat.Parse(p.Chat)
+		if !ok || !chat.Alive(st.Provider, p.Command) {
+			continue
+		}
+		k := winKey{p.Session, p.Window}
+		out[k] = append(out[k], st.State)
+	}
+	return out
+}
+
 // mergeRows combines live sessions and saved workspace names. Live sessions
 // come first in tmux order, then saved-only workspaces sorted by name.
 func mergeRows(live []tmux.Session, wins []tmux.Window, panes []tmux.PaneRef, saved []string) []row {
@@ -43,9 +65,17 @@ func mergeRows(live []tmux.Session, wins []tmux.Window, panes []tmux.PaneRef, sa
 	for _, p := range panes {
 		count[p.Session]++
 	}
+	chats := chatsByWindow(panes)
+	nameOf := map[string]string{}
+	for _, s := range live {
+		nameOf[s.ID] = s.Name
+	}
 	byID := map[string][]win{}
 	for _, w := range wins {
-		byID[w.SessionID] = append(byID[w.SessionID], win{Index: w.Index, Name: w.Name, Panes: w.Panes, Active: w.Active})
+		byID[w.SessionID] = append(byID[w.SessionID], win{
+			Index: w.Index, Name: w.Name, Panes: w.Panes, Active: w.Active,
+			Chats: chats[winKey{nameOf[w.SessionID], w.Index}],
+		})
 	}
 	rows := make([]row, 0, len(live)+len(saved))
 	seen := map[string]bool{}

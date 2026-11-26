@@ -95,8 +95,8 @@ func TestSessionOnScreenIsAPillAndSavedIsMuted(t *testing.T) {
 	if strings.Index(cur, "api") != strings.Index(oth, "web") {
 		t.Errorf("the pill moves the name: %q vs %q", cur, oth)
 	}
-	if got := ansi.Strip(m.rowLine(row{Name: "notes"}, false)); !strings.Contains(got, "notes") || !strings.HasSuffix(strings.TrimRight(got, " "), "○") {
-		t.Errorf("saved line: %q", got)
+	if got := ansi.Strip(m.rowLine(row{Name: "notes"}, false)); !strings.Contains(got, "notes") || strings.ContainsAny(got, "○●") {
+		t.Errorf("saved line has a mark or lost its name: %q", got)
 	}
 }
 

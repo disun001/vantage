@@ -17,8 +17,9 @@ type entry struct {
 	meta     string // right-hand note, plain text
 	dot      string // status glyph, empty for none
 	dotFG    string
-	cursor   bool // the cursor is on this line
-	onScreen bool // the session shown in the terminal: mauve, bold
+	chats    dotRun // chat dots, left of the note
+	cursor   bool   // the cursor is on this line
+	onScreen bool   // the session shown in the terminal: mauve, bold
 }
 
 // foldW is the fold sign before a name: " - ".
@@ -47,15 +48,21 @@ func (m model) entryLine(e entry) string {
 	if e.onScreen {
 		fg, bold = mocMauve, true
 	}
-	room := max(sidebarW-foldW-plainTailW(e.meta, e.dot)-1, 1)
+	room := max(sidebarW-foldW-plainTailW(e.meta, e.dot, e.chats)-1, 1)
 	l.add(fg, "", bold, ansi.Truncate(e.name, room, "…"))
-	l.plainTail(e.meta, e.dot, e.dotFG)
+	l.plainTail(e.meta, e.dot, e.dotFG, e.chats)
 	return l.String()
 }
 
 // plainTailW is the width of what plainTail draws.
-func plainTailW(meta, dot string) int {
+func plainTailW(meta, dot string, chats dotRun) int {
 	w := 1 // the margin
+	if cw := chats.width(); cw > 0 {
+		w += cw
+		if meta == "" { // else the note's own leading space separates them
+			w++
+		}
+	}
 	if meta != "" {
 		w += lineWidth(meta) + 1
 	}
@@ -66,8 +73,14 @@ func plainTailW(meta, dot string) int {
 }
 
 // plainTail draws the right edge: a dim note, the status dot, a margin.
-func (l *lineBuf) plainTail(meta, dot, dotFG string) {
-	l.padTo(sidebarW - plainTailW(meta, dot))
+func (l *lineBuf) plainTail(meta, dot, dotFG string, chats dotRun) {
+	l.padTo(sidebarW - plainTailW(meta, dot, chats))
+	if chats.width() > 0 {
+		l.addDots(chats)
+		if meta == "" {
+			l.add(mocText, "", false, " ")
+		}
+	}
 	if meta != "" {
 		l.add(mocOverlay2, "", false, " "+meta)
 	}
@@ -85,16 +98,20 @@ func (m model) itemLine(it item, selected bool) string {
 	return m.rowLine(r, selected)
 }
 
-// rowLine draws a session. The one on screen has its name in mauve bold; a
-// live session has a green dot on the right, a saved one a dim ring.
+// rowLine draws a session. The one on screen has its name in mauve bold. A
+// live session shows its window and pane counts; while it is folded its chat
+// dots appear too, since its windows are hidden. Saved ones carry no mark: the
+// list headings already split live from saved.
 func (m model) rowLine(r row, selected bool) string {
-	e := entry{name: r.Name, nameFG: mocSub, fold: " ", dot: iconRing, dotFG: mocOverlay, cursor: selected, onScreen: r.Name == m.current}
+	e := entry{name: r.Name, nameFG: mocSub, fold: " ", cursor: selected, onScreen: r.Name == m.current}
 	if r.Live {
-		e.nameFG, e.meta, e.dot, e.dotFG = mocText, fmt.Sprintf("%dw %dp", r.Windows, r.Panes), iconDot, mocGreen
+		e.nameFG, e.meta = mocText, fmt.Sprintf("%dw %dp", r.Windows, r.Panes)
 		if len(r.Wins) > 0 {
 			e.fold = "+"
 			if m.expanded(r) {
 				e.fold = "-"
+			} else {
+				e.chats = newDotRun(m.foldedChats(r))
 			}
 		}
 	}
@@ -103,7 +120,8 @@ func (m model) rowLine(r row, selected bool) string {
 
 // winLine draws window i of a session as a plain line hanging off it: a tree
 // guide, the window number and title, and the pane count on the right. Only
-// the active window of the session on screen is yellow.
+// the active window of the session on screen is yellow. Chat dots sit before
+// the pane count.
 func (m model) winLine(r row, i int, selected bool) string {
 	w := r.Wins[i]
 	l := lineBuf{bg: m.cursorBG(selected)}
@@ -122,10 +140,19 @@ func (m model) winLine(r row, i int, selected bool) string {
 	}
 	l.add(mocText, "", false, "  ")
 	l.add(mocOverlay, "", false, guide+" ")
-	room := max(sidebarW-winIndent-len(meta)-3, 1)
+	dots := newDotRun(m.chatStates(r, w))
+	dotsW := 0
+	if dots.width() > 0 {
+		dotsW = dots.width() + 1
+	}
+	room := max(sidebarW-winIndent-len(meta)-3-dotsW, 1)
 	title := ansi.Truncate(fmt.Sprintf("%*d %s", digits, w.Index, w.Name), room, "…")
 	l.add(fg, "", bold, title)
-	l.padTo(sidebarW - len(meta) - 2)
+	l.padTo(sidebarW - len(meta) - 2 - dotsW)
+	if dotsW > 0 {
+		l.add(mocText, "", false, " ")
+		l.addDots(dots)
+	}
 	l.add(mocOverlay, "", false, " "+meta+" ")
 	return l.String()
 }

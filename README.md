@@ -53,6 +53,16 @@ To save a session you already have running:
 vantage capture mysession
 ```
 
+### Claude chat status
+
+Run `vantage hooks install` once to see what each Claude Code chat is doing.
+Every window in the sidebar shows a dot per chat in it: blue working, peach
+waiting for you, green finished (until you look at that window), red error,
+a dim ring idle. A folded session shows its chats' dots on its own line. It
+adds hooks to `~/.claude/settings.json` (a copy is kept next to it as
+`settings.json.vantage-bak`); `vantage hooks uninstall` removes them. Chats
+over ssh are not shown yet.
+
 ## Safety
 
 - Editing an ssh host in the TUI changes `~/.ssh/config`. Vantage keeps a backup

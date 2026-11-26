@@ -22,6 +22,7 @@ const (
 	mocMauve    = "#cba6f7"
 	mocGreen    = "#a6e3a1"
 	mocBlue     = "#89b4fa"
+	mocPeach    = "#fab387"
 	mocRed      = "#f38ba8"
 	mocLavender = "#b4befe"
 )

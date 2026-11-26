@@ -40,8 +40,8 @@ func TestWorkspaceRowKeepsWidthAndNote(t *testing.T) {
 		t.Errorf("row is %d wide, want %d: %q", got, sidebarW, ansi.Strip(line))
 	}
 	plain := ansi.Strip(line)
-	if !strings.Contains(plain, "12w 34p") || !strings.HasSuffix(strings.TrimRight(plain, " "), iconDot) {
-		t.Errorf("note or dot cut off: %q", plain)
+	if !strings.Contains(plain, "12w 34p") || strings.Contains(plain, iconDot) {
+		t.Errorf("note cut off or a session dot came back: %q", plain)
 	}
 }
 
