@@ -329,12 +329,16 @@ type PaneRef struct {
 	// Renamed is the pane's rename tag ("old>new", see SetRenamedTag), empty
 	// when it has none.
 	Renamed string
+	// Command is the pane's foreground command name.
+	Command string
+	// Chat is the pane's chat status value (see ChatOption), empty when unset.
+	Chat string
 }
 
 // ListAllPanes returns every pane of every session. WindowName is last in the
 // format so a "|" in it cannot shift the other fields.
 func (c Client) ListAllPanes() ([]PaneRef, error) {
-	const format = "#{session_name}|#{window_index}|#{pane_id}|#{pane_tty}|#{" + RenamedOption + "}|#{window_name}"
+	const format = "#{session_name}|#{window_index}|#{pane_id}|#{pane_tty}|#{" + RenamedOption + "}|#{pane_current_command}|#{" + ChatOption + "}|#{window_name}"
 	out, err := c.run("list-panes", "-a", "-F", format)
 	if err != nil {
 		return nil, err
@@ -344,15 +348,15 @@ func (c Client) ListAllPanes() ([]PaneRef, error) {
 	}
 	var refs []PaneRef
 	for _, line := range strings.Split(out, "\n") {
-		f := strings.SplitN(line, "|", 6)
-		if len(f) != 6 {
+		f := strings.SplitN(line, "|", 8)
+		if len(f) != 8 {
 			return nil, fmt.Errorf("unexpected list-panes line %q", line)
 		}
 		idx, err := strconv.Atoi(f[1])
 		if err != nil {
 			return nil, fmt.Errorf("bad window index in %q: %w", line, err)
 		}
-		refs = append(refs, PaneRef{Session: f[0], Window: idx, Pane: f[2], TTY: f[3], Renamed: f[4], WindowName: f[5]})
+		refs = append(refs, PaneRef{Session: f[0], Window: idx, Pane: f[2], TTY: f[3], Renamed: f[4], Command: f[5], Chat: f[6], WindowName: f[7]})
 	}
 	return refs, nil
 }
