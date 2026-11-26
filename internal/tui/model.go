@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/disun001/vantage/internal/chat"
 	"github.com/disun001/vantage/internal/embed"
 	"github.com/disun001/vantage/internal/sshconfig"
 	"github.com/disun001/vantage/internal/tmux"
@@ -186,7 +187,7 @@ func (m model) refresh() tea.Cmd {
 	if m.term != nil {
 		pid = m.term.PID()
 	}
-	saved := m.cfg.Saved
+	saved, current := m.cfg.Saved, m.current
 	return func() tea.Msg {
 		live, err := c.ListSessions()
 		if err != nil {
@@ -194,6 +195,7 @@ func (m model) refresh() tea.Cmd {
 		}
 		wins, _ := c.ListWindows() // windows and counts are cosmetic
 		panes, _ := c.ListAllPanes()
+		panes = markSeen(c, seenPanes(live, wins, panes, current), panes)
 		var names []string
 		if saved != nil {
 			names, _ = saved()
@@ -430,4 +432,22 @@ func (m model) selectCmd() tea.Cmd {
 		}
 		return readyMsg{name: r.Name}
 	}
+}
+
+// markSeen writes idle to the panes whose finished chat is on screen and
+// returns the pane list as it now reads. A failed write only leaves the dot
+// green until the next refresh.
+func markSeen(c tmux.Client, ids []string, panes []tmux.PaneRef) []tmux.PaneRef {
+	idle := chat.Status{Provider: chat.Provider, State: chat.Idle}.String()
+	for _, id := range ids {
+		if c.SetChat(id, idle) != nil {
+			continue
+		}
+		for i := range panes {
+			if panes[i].Pane == id {
+				panes[i].Chat = idle
+			}
+		}
+	}
+	return panes
 }

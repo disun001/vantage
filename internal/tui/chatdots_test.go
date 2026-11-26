@@ -99,3 +99,26 @@ func TestFoldedSessionShowsWorstChatsFirst(t *testing.T) {
 		t.Errorf("order = %v, want %v", got, want)
 	}
 }
+
+func TestSeenPanesFindsFinishedChatsInTheShownWindow(t *testing.T) {
+	live := []tmux.Session{{ID: "$1", Name: "api"}, {ID: "$2", Name: "web"}}
+	wins := []tmux.Window{
+		{SessionID: "$1", Index: 1, Active: true},
+		{SessionID: "$1", Index: 2},
+		{SessionID: "$2", Index: 1, Active: true},
+	}
+	panes := []tmux.PaneRef{
+		{Session: "api", Window: 1, Pane: "%1", Chat: "claude:finished", Command: "claude"},
+		{Session: "api", Window: 1, Pane: "%2", Chat: "claude:waiting", Command: "claude"},
+		{Session: "api", Window: 1, Pane: "%3", Chat: "claude:finished", Command: "zsh"}, // stale
+		{Session: "api", Window: 2, Pane: "%4", Chat: "claude:finished", Command: "claude"},
+		{Session: "web", Window: 1, Pane: "%5", Chat: "claude:finished", Command: "claude"},
+	}
+	got := seenPanes(live, wins, panes, "api")
+	if want := []string{"%1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("seenPanes = %v, want %v", got, want)
+	}
+	if got := seenPanes(live, wins, panes, ""); got != nil {
+		t.Errorf("nothing on screen: %v", got)
+	}
+}

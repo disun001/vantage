@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/disun001/vantage/internal/chat"
+	"github.com/disun001/vantage/internal/tmux"
 )
 
 // maxDots is how many chat dots a line shows before it counts the rest.
@@ -94,4 +95,34 @@ func (m model) foldedChats(r row) []chat.State {
 		all = append(all, m.chatStates(r, w)...)
 	}
 	return chat.WorstFirst(all)
+}
+
+// seenPanes are the panes whose finished chat the user is looking at: those
+// in the active window of the session on screen. The sidebar writes idle to
+// them so the dot stays idle after the user moves on.
+func seenPanes(live []tmux.Session, wins []tmux.Window, panes []tmux.PaneRef, current string) []string {
+	if current == "" {
+		return nil
+	}
+	shown := -1
+	for _, s := range live {
+		if s.Name != current {
+			continue
+		}
+		for _, w := range wins {
+			if w.SessionID == s.ID && w.Active {
+				shown = w.Index
+			}
+		}
+	}
+	var out []string
+	for _, p := range panes {
+		if p.Session != current || p.Window != shown {
+			continue
+		}
+		if st, ok := chat.Parse(p.Chat); ok && st.State == chat.Finished && chat.Alive(st.Provider, p.Command) {
+			out = append(out, p.Pane)
+		}
+	}
+	return out
 }
