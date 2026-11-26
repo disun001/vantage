@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"errors"
 	"io"
 	"os"
 
@@ -19,12 +19,12 @@ var hookCmd = command{
 // runHook is called by Claude Code on every hook event, so it must be quick
 // and quiet: outside tmux it does nothing, and it never reads the payload.
 func runHook(args []string, _ io.Writer) error {
-	if len(args) != 2 {
-		return fmt.Errorf("usage: hook <provider> <event>")
-	}
 	pane := os.Getenv("TMUX_PANE")
 	if !paneRe.MatchString(pane) {
 		return nil // not in tmux: nothing to mark
+	}
+	if len(args) != 2 {
+		return errors.New("usage: hook <provider> <event>")
 	}
 	return runHookOn(tmux.Client{Socket: os.Getenv("VANTAGE_SOCKET")}, pane, args[0], args[1])
 }
@@ -32,11 +32,8 @@ func runHook(args []string, _ io.Writer) error {
 // runHookOn applies one event to a pane. An unknown event is ignored so a
 // newer hook list never breaks an older vantage.
 func runHookOn(c tmux.Client, pane, provider, event string) error {
-	if provider != chat.Provider {
-		return fmt.Errorf("unknown chat provider %q", provider)
-	}
-	if pane == "" {
-		return nil
+	if provider != chat.Provider || pane == "" {
+		return nil // a hook that fails shows up as an error inside the chat tool
 	}
 	state, gone, ok := chat.ClaudeEvent(event)
 	if !ok {

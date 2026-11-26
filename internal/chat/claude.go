@@ -12,6 +12,19 @@ import (
 // Provider names the Claude Code adapter.
 const Provider = "claude"
 
+// Alive reports whether the pane's foreground command still looks like the
+// provider's tool, so a status left behind by a killed chat is ignored. Claude
+// Code shows up as "claude" or as its version number, depending on how it was
+// installed.
+func Alive(provider, command string) bool {
+	if provider != Provider {
+		return false
+	}
+	return command == "claude" || versionRe.MatchString(command)
+}
+
+var versionRe = regexp.MustCompile(`^\d+\.\d+\.\d+`)
+
 // ClaudeEvent maps a Claude Code hook event to a state. gone is true when
 // the chat is over and its pane status should be removed. ok is false for
 // events vantage does not use.
@@ -48,16 +61,20 @@ var claudeHooks = []hookSpec{
 	{"SessionEnd", ""},
 }
 
-// exeRe keeps the executable path free of anything a shell would treat
-// specially: the hook command is run by a shell.
-var exeRe = regexp.MustCompile(`^/[A-Za-z0-9._/+@-]+$`)
+// exeRe limits the executable path to characters that are safe inside single
+// quotes: the hook command is run by a shell. Spaces are fine, quotes, `$` and
+// backslashes are not.
+var exeRe = regexp.MustCompile(`^/[A-Za-z0-9._/+@ -]+$`)
 
-func hookCommand(exe, event string) string { return exe + " hook claude " + event }
+// hookCommand quotes the path so a space in it survives the shell.
+func hookCommand(exe, event string) string { return "'" + exe + "' hook claude " + event }
+
+var oursRe = regexp.MustCompile(`^'([^']+)' hook claude [A-Za-z]+$`)
 
 // isOurs recognises a hook command vantage installed, whatever its path.
 func isOurs(cmd string) bool {
-	f := strings.Fields(cmd)
-	return len(f) == 4 && filepath.Base(f[0]) == "vantage" && f[1] == "hook" && f[2] == "claude"
+	m := oursRe.FindStringSubmatch(cmd)
+	return m != nil && filepath.Base(m[1]) == "vantage"
 }
 
 // InstallClaudeHooks adds vantage's hooks to Claude Code settings JSON and

@@ -77,16 +77,3 @@ func WorstFirst(in []State) []State {
 	sort.SliceStable(out, func(i, j int) bool { return out[i] > out[j] })
 	return out
 }
-
-// Alive reports whether the pane's foreground command still looks like the
-// provider's tool, so a status left behind by a killed chat is ignored. Claude
-// Code shows up as "claude", "node" or its version number, depending on how it
-// was installed.
-func Alive(provider, command string) bool {
-	if provider != Provider {
-		return false
-	}
-	return command == "claude" || command == "node" || versionRe.MatchString(command)
-}
-
-var versionRe = regexp.MustCompile(`^\d+\.\d+\.\d+`)

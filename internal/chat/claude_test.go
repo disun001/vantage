@@ -6,6 +6,17 @@ import (
 	"testing"
 )
 
+func TestAlive(t *testing.T) {
+	for cmd, want := range map[string]bool{"claude": true, "2.1.332": true, "node": false, "zsh": false, "ssh": false, "": false} {
+		if got := Alive("claude", cmd); got != want {
+			t.Errorf("Alive(claude, %q) = %v", cmd, got)
+		}
+	}
+	if Alive("other", "claude") {
+		t.Error("unknown provider is never alive")
+	}
+}
+
 func TestClaudeEvent(t *testing.T) {
 	tests := []struct {
 		ev    string
@@ -76,7 +87,7 @@ func TestInstallKeepsExistingAndIsIdempotent(t *testing.T) {
 	if len(h["Stop"]) != 2 || h["Stop"][0].Hooks[0].Command != "echo hi" {
 		t.Fatalf("Stop = %+v", h["Stop"])
 	}
-	if got := h["Stop"][1].Hooks[0].Command; got != mine+" hook claude Stop" {
+	if got := h["Stop"][1].Hooks[0].Command; got != "'"+mine+"' hook claude Stop" {
 		t.Errorf("command = %q", got)
 	}
 	for _, ev := range []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "StopFailure", "SessionEnd"} {
@@ -96,11 +107,31 @@ func TestInstallOnEmptyAndBadInput(t *testing.T) {
 	if _, err := InstallClaudeHooks([]byte(`{"hooks":`), mine); err == nil {
 		t.Error("accepted broken JSON")
 	}
-	if _, err := InstallClaudeHooks([]byte(`{}`), "bad path; rm"); err == nil {
+	if _, err := InstallClaudeHooks([]byte(`{}`), "/bad path; rm"); err == nil {
 		t.Error("accepted an unsafe executable path")
 	}
 	if _, err := InstallClaudeHooks([]byte(`{"hooks":[]}`), mine); err == nil {
 		t.Error("accepted hooks of the wrong type")
+	}
+}
+
+func TestInstallQuotesAPathWithSpaces(t *testing.T) {
+	exe := "/Users/x/My Tools/vantage"
+	out, err := InstallClaudeHooks(nil, exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "'"+exe+"' hook claude Stop") {
+		t.Fatalf("path not quoted: %s", out)
+	}
+	back, err := UninstallClaudeHooks(out)
+	if err != nil || strings.Contains(string(back), "vantage") {
+		t.Fatalf("uninstall with spaces: %s %v", back, err)
+	}
+	for _, bad := range []string{"/a'b/vantage", "/a$b/vantage", "/a\\b/vantage", "rel/vantage"} {
+		if _, err := InstallClaudeHooks(nil, bad); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
 	}
 }
 

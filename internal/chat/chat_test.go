@@ -59,14 +59,3 @@ func TestSeen(t *testing.T) {
 		}
 	}
 }
-
-func TestAlive(t *testing.T) {
-	for cmd, want := range map[string]bool{"claude": true, "node": true, "2.1.332": true, "zsh": false, "ssh": false, "": false} {
-		if got := Alive("claude", cmd); got != want {
-			t.Errorf("Alive(claude, %q) = %v", cmd, got)
-		}
-	}
-	if Alive("other", "claude") {
-		t.Error("unknown provider is never alive")
-	}
-}

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/disun001/vantage/internal/chat"
 )
 
 func TestHookSetsAndClearsPaneStatus(t *testing.T) {
@@ -34,8 +36,24 @@ func TestHookIgnoresUnknownAndOutsideTmux(t *testing.T) {
 	if err := runHookOn(c, "", "claude", "Stop"); err != nil {
 		t.Errorf("no pane must be a no-op: %v", err)
 	}
-	if err := runHookOn(c, pane, "nope", "Stop"); err == nil {
-		t.Error("unknown provider accepted")
+	if err := runHookOn(c, pane, "nope", "Stop"); err != nil {
+		t.Errorf("an unknown provider must stay silent: %v", err)
+	}
+	refs, _ := c.ListAllPanes()
+	if refs[0].Chat != "" {
+		t.Errorf("an ignored event set %q", refs[0].Chat)
+	}
+}
+
+// Every state chat can produce must pass tmux's own check of the stored
+// value, so the two copies of the format cannot drift apart.
+func TestEveryStateIsAcceptedByTmux(t *testing.T) {
+	c, pane := renameClient(t)
+	for s := chat.Idle; s <= chat.Error; s++ {
+		v := chat.Status{Provider: chat.Provider, State: s}.String()
+		if err := c.SetChat(pane, v); err != nil {
+			t.Errorf("SetChat(%q): %v", v, err)
+		}
 	}
 }
 
@@ -49,7 +67,7 @@ func TestInstallHooksFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(path)
-	if !strings.Contains(string(got), "/opt/bin/vantage hook claude Stop") {
+	if !strings.Contains(string(got), "'/opt/bin/vantage' hook claude Stop") {
 		t.Fatalf("not installed: %s", got)
 	}
 	bak, err := os.ReadFile(path + ".vantage-bak")
