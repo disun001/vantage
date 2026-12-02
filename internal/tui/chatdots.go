@@ -36,27 +36,23 @@ func (d dotRun) width() int {
 	return w
 }
 
-// chatColor is the dot color of a state.
-func chatColor(s chat.State) string {
-	switch s {
-	case chat.Working:
-		return mocBlue
-	case chat.Waiting:
-		return mocPeach
-	case chat.Finished:
-		return mocGreen
-	case chat.Error:
-		return mocRed
+// spaced is the cells the run takes with the one that sets it apart from what
+// follows, 0 when there is nothing to draw.
+func (d dotRun) spaced() int {
+	if w := d.width(); w > 0 {
+		return w + 1
 	}
-	return mocOverlay
+	return 0
 }
 
-// chatGlyph is a ring for a resting chat and a dot for any other state.
-func chatGlyph(s chat.State) string {
-	if s == chat.Idle {
-		return iconRing
-	}
-	return iconDot
+// chatLook is how each state is drawn: a ring for a resting chat, a colored
+// dot for any other. Read only.
+var chatLook = map[chat.State]struct{ glyph, color string }{
+	chat.Idle:     {iconRing, mocOverlay},
+	chat.Working:  {iconDot, mocBlue},
+	chat.Finished: {iconDot, mocGreen},
+	chat.Waiting:  {iconDot, mocPeach},
+	chat.Error:    {iconDot, mocRed},
 }
 
 // addDots draws the run: dots separated by a space, then the overflow count.
@@ -65,7 +61,7 @@ func (l *lineBuf) addDots(d dotRun) {
 		if i > 0 {
 			l.add(mocText, "", false, " ")
 		}
-		l.add(chatColor(s), "", false, chatGlyph(s))
+		l.add(chatLook[s].color, "", false, chatLook[s].glyph)
 	}
 	if d.extra > 0 {
 		l.add(mocOverlay2, "", false, " +"+strconv.Itoa(d.extra))

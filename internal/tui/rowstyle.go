@@ -48,44 +48,39 @@ func (m model) entryLine(e entry) string {
 	if e.onScreen {
 		fg, bold = mocMauve, true
 	}
-	room := max(sidebarW-foldW-plainTailW(e.meta, e.dot, e.chats)-1, 1)
+	room := max(sidebarW-foldW-e.tailW()-1, 1)
 	l.add(fg, "", bold, ansi.Truncate(e.name, room, "…"))
-	l.plainTail(e.meta, e.dot, e.dotFG, e.chats)
+	l.plainTail(e)
 	return l.String()
 }
 
-// plainTailW is the width of what plainTail draws.
-func plainTailW(meta, dot string, chats dotRun) int {
+// tailW is the width of what plainTail draws.
+func (e entry) tailW() int {
 	w := 1 // the margin
-	if cw := chats.width(); cw > 0 {
-		w += cw
-		if meta == "" { // else the note's own leading space separates them
-			w++
-		}
+	if e.meta == "" {
+		w += e.chats.spaced()
+	} else { // the note's own leading space follows the chat dots
+		w += e.chats.width() + lineWidth(e.meta) + 1
 	}
-	if meta != "" {
-		w += lineWidth(meta) + 1
-	}
-	if dot != "" {
+	if e.dot != "" {
 		w += 2
 	}
 	return w
 }
 
-// plainTail draws the right edge: a dim note, the status dot, a margin.
-func (l *lineBuf) plainTail(meta, dot, dotFG string, chats dotRun) {
-	l.padTo(sidebarW - plainTailW(meta, dot, chats))
-	if chats.width() > 0 {
-		l.addDots(chats)
-		if meta == "" {
-			l.add(mocText, "", false, " ")
-		}
+// plainTail draws the right edge: chat dots, a dim note, the status dot, a
+// margin.
+func (l *lineBuf) plainTail(e entry) {
+	l.padTo(sidebarW - e.tailW())
+	l.addDots(e.chats)
+	if e.meta == "" && e.chats.width() > 0 {
+		l.add(mocText, "", false, " ")
 	}
-	if meta != "" {
-		l.add(mocOverlay2, "", false, " "+meta)
+	if e.meta != "" {
+		l.add(mocOverlay2, "", false, " "+e.meta)
 	}
-	if dot != "" {
-		l.add(dotFG, "", false, " "+dot)
+	if e.dot != "" {
+		l.add(e.dotFG, "", false, " "+e.dot)
 	}
 	l.add(mocText, "", false, " ")
 }
@@ -141,10 +136,7 @@ func (m model) winLine(r row, i int, selected bool) string {
 	l.add(mocText, "", false, "  ")
 	l.add(mocOverlay, "", false, guide+" ")
 	dots := newDotRun(m.chatStates(r, w))
-	dotsW := 0
-	if dots.width() > 0 {
-		dotsW = dots.width() + 1
-	}
+	dotsW := dots.spaced()
 	room := max(sidebarW-winIndent-len(meta)-3-dotsW, 1)
 	title := ansi.Truncate(fmt.Sprintf("%*d %s", digits, w.Index, w.Name), room, "…")
 	l.add(fg, "", bold, title)

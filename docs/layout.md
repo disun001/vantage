@@ -14,7 +14,7 @@ internal/askpass/   SSH_ASKPASS helper, its unlock server and prompt matching; a
 internal/vault/     age-encrypted ssh password store keyed by host alias; no ssh, no printing of secrets
 internal/sshconfig/ list hosts (alias, address, user, port, jump) from ssh_config; guarded add and edit of Host blocks
 internal/hostuse/  what depends on an ssh alias (workspaces, live panes) before it is deleted; closes the panes, strips saved ones
-internal/chat/      chat status model (states, pane option value) and the Claude Code adapter: event mapping, settings.json hook merge; no tmux
+internal/chat/      chat status model (states, pane option value) and the Claude Code adapter: event mapping, settings.json hook install; no tmux
 internal/connections/ which ssh hosts are already open in live tmux panes
 internal/pick/      fuzzy menu (local or ssh) and the split it creates
 internal/embed/     runs a program in a PTY and mirrors it in a virtual screen

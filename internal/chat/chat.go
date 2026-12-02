@@ -23,13 +23,13 @@ const (
 	Error                 // the turn failed
 )
 
-var names = [...]string{"idle", "working", "finished", "waiting", "error"}
+var stateNames = [...]string{"idle", "working", "finished", "waiting", "error"}
 
 func (s State) String() string {
-	if s < 0 || int(s) >= len(names) {
+	if s < 0 || int(s) >= len(stateNames) {
 		return "idle"
 	}
-	return names[s]
+	return stateNames[s]
 }
 
 // Seen is the state once the user has looked at the chat: a finished turn
@@ -62,7 +62,7 @@ func Parse(v string) (Status, bool) {
 	if !ok || !ValidProvider(p) {
 		return Status{}, false
 	}
-	for i, n := range names {
+	for i, n := range stateNames {
 		if n == st {
 			return Status{Provider: p, State: State(i)}, true
 		}
