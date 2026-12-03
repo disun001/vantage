@@ -76,7 +76,7 @@ func (c Client) SwitchClient(tty, session string) error {
 // the left edge of its window. It lets the TUI decide whether M-h moves to
 // the sidebar or stays a tmux key.
 func (c Client) PaneAtLeft(tty string) (bool, error) {
-	out, err := c.run("display-message", "-p", "-c", tty, "#{pane_at_left}")
+	out, err := c.clientFormat(tty, "#{pane_at_left}")
 	if err != nil {
 		return false, err
 	}
@@ -86,7 +86,7 @@ func (c Client) PaneAtLeft(tty string) (bool, error) {
 // ActivePane returns the ID and working directory of the active pane of the
 // client on tty: the pane a split from that client's view should divide.
 func (c Client) ActivePane(tty string) (id, cwd string, err error) {
-	out, err := c.run("display-message", "-p", "-c", tty, "#{pane_id}|#{pane_current_path}")
+	out, err := c.clientFormat(tty, "#{pane_id}|#{pane_current_path}")
 	if err != nil {
 		return "", "", err
 	}
@@ -99,7 +99,7 @@ func (c Client) ActivePane(tty string) (id, cwd string, err error) {
 
 // ClientSession returns the name of the session the client on tty shows.
 func (c Client) ClientSession(tty string) (string, error) {
-	return c.run("display-message", "-p", "-c", tty, "#{session_name}")
+	return c.clientFormat(tty, "#{session_name}")
 }
 
 // FocusPane makes the pane its window's active pane and the window its
@@ -178,7 +178,7 @@ func (c Client) SelectWindow(session string, index int) error {
 // and whether it sits at the top. Zero lines means it is off. The TUI uses it
 // to crop the bar from the embedded view without touching the user's options.
 func (c Client) StatusBar(tty string) (lines int, top bool, err error) {
-	out, err := c.run("display-message", "-p", "-c", tty, "#{status}|#{status-position}")
+	out, err := c.clientFormat(tty, "#{status}|#{status-position}")
 	if err != nil {
 		return 0, false, err
 	}
@@ -196,8 +196,7 @@ type Mode struct {
 
 // Mode reports the mode of the client on tty.
 func (c Client) Mode(tty string) (Mode, error) {
-	out, err := c.run("display-message", "-p", "-c", tty,
-		"#{client_prefix}|#{pane_in_mode}|#{pane_synchronized}")
+	out, err := c.clientFormat(tty, "#{client_prefix}|#{pane_in_mode}|#{pane_synchronized}")
 	if err != nil {
 		return Mode{}, err
 	}
